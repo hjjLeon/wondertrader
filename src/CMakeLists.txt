@@ -2,6 +2,10 @@ CMAKE_MINIMUM_REQUIRED(VERSION 3.0.0)
 
 PROJECT(WonderTrader)
 
+# 添加交叉编译选项
+SET(CROSS_COMPILE_ARCH "" CACHE STRING "Target architecture for cross compilation (e.g. aarch64)")
+SET_PROPERTY(CACHE CROSS_COMPILE_ARCH PROPERTY STRINGS "" "aarch64")
+
 #3. 环境判断
 IF (WIN32)
 	MESSAGE(STATUS "Operation System is windows")
@@ -10,6 +14,37 @@ ELSEIF (UNIX)
 ENDIF ()
 
 MESSAGE(STATUS "Generator is ${CMAKE_GENERATOR}")
+
+# 处理交叉编译设置
+IF(CROSS_COMPILE_ARCH STREQUAL "aarch64")
+    MESSAGE(STATUS "Cross compiling for aarch64 (ARM64)")
+    SET(CMAKE_SYSTEM_NAME Linux)
+    SET(CMAKE_SYSTEM_PROCESSOR aarch64)
+    
+    # 如果未设置交叉编译工具链，则尝试查找
+    IF(NOT CMAKE_C_COMPILER)
+        FIND_PROGRAM(CMAKE_C_COMPILER aarch64-linux-gnu-gcc)
+    ENDIF()
+    
+    IF(NOT CMAKE_CXX_COMPILER)
+        FIND_PROGRAM(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++)
+    ENDIF()
+    
+    IF(CMAKE_C_COMPILER AND CMAKE_CXX_COMPILER)
+        SET(CMAKE_C_COMPILER ${CMAKE_C_COMPILER})
+        SET(CMAKE_CXX_COMPILER ${CMAKE_CXX_COMPILER})
+        MESSAGE(STATUS "Using C compiler: ${CMAKE_C_COMPILER}")
+        MESSAGE(STATUS "Using CXX compiler: ${CMAKE_CXX_COMPILER}")
+    ELSE()
+        MESSAGE(FATAL_ERROR "Cross compiler aarch64-linux-gnu-gcc/g++ not found. Please install aarch64-linux-gnu toolchain")
+    ENDIF()
+    
+    # 设置目标环境
+    SET(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+    SET(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+    SET(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+    SET(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+ENDIF()
 
 IF (MSVC)
 	ADD_DEFINITIONS (-D_CRT_SECURE_NO_WARNINGS)
@@ -46,8 +81,15 @@ ELSE (GNUCC)
 	SET(INCS ${MyDeps}/include)
 	SET(LNKS ${MyDeps}/lib)
 
-	MESSAGE(STATUS "Platform is x64")
-	SET(PLATFORM x64)
+	# 根据交叉编译架构设置平台信息
+	IF(CROSS_COMPILE_ARCH STREQUAL "aarch64")
+		MESSAGE(STATUS "Platform is aarch64 (ARM64)")
+		SET(PLATFORM aarch64)
+	ELSE()
+		MESSAGE(STATUS "Platform is x64")
+		SET(PLATFORM x64)
+	ENDIF()
+	
 	SET(PREFIX lib)
 ENDIF()
 
